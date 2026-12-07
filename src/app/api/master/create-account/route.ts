@@ -100,8 +100,11 @@ export async function POST(request: Request) {
       throw createUserErr || new Error("Failed to create user");
     }
 
-    // 2. Create account
-    const { data: accountData, error: accountErr } = await admin
+    // 2. Create account (o gatilho de cadastro já cria uma conta pessoal: reaproveita e renomeia)
+    const { data: jaCriada } = await admin.from("accounts").select("id").eq("owner_user_id", newUser.id).maybeSingle();
+    const { data: accountData, error: accountErr } = jaCriada
+      ? await admin.from("accounts").update({ name: fullName, plan, default_currency: "BRL" }).eq("id", jaCriada.id).select("id").single()
+      : await admin
       .from("accounts")
       .insert({
         name: fullName,
@@ -135,13 +138,13 @@ export async function POST(request: Request) {
     // 4. Create account features record
     const { error: featuresErr } = await admin
       .from("account_features")
-      .insert({
+      .upsert({
         account_id: accountData.id,
         plan,
         enabled_features: selectedPlan?.enabled_features ?? getPlanFeatures(plan),
         agent_enabled_features: selectedPlan?.agent_enabled_features ?? DEFAULT_AGENT_FEATURES,
         updated_by_user_id: user.id,
-      });
+      }, { onConflict: "account_id" });
 
     if (featuresErr) {
       console.error("[create-account] features error:", featuresErr);
@@ -157,7 +160,7 @@ export async function POST(request: Request) {
   } catch (err) {
     console.error("[create-account] error:", err);
     const message =
-      err instanceof Error ? err.message : "Internal server error";
+      err instanceof Error ? err.message : (err && typeof err === "object" && "message" in err ? String((err as { message: unknown }).message) : "Internal server error");
     return NextResponse.json({ error: message }, { status: 500 });
   }
 }
