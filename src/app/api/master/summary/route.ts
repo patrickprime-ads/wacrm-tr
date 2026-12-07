@@ -2,6 +2,20 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { supabaseAdmin } from "@/lib/flows/admin-client";
 
+// O Supabase devolve no máximo 1000 linhas por consulta: busca em páginas para os totais não travarem em 1000.
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function todas(db: any, tabela: string, colunas: string): Promise<{ data: any[]; error: any }> {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const linhas: any[] = [];
+  for (let de = 0; de < 50000; de += 1000) {
+    const { data, error } = await db.from(tabela).select(colunas).range(de, de + 999);
+    if (error) return { data: linhas, error };
+    linhas.push(...(data ?? []));
+    if (!data || data.length < 1000) break;
+  }
+  return { data: linhas, error: null };
+}
+
 export async function GET() {
   let stage = "START";
 
@@ -76,9 +90,9 @@ export async function GET() {
     ] = await Promise.all([
       db.from("accounts").select("id, name, created_at"),
       db.from("profiles").select("account_id, account_role"),
-      db.from("deals").select("account_id, status, value, assigned_to"),
-      db.from("contacts").select("account_id"),
-      db.from("conversations").select("account_id, status"),
+      todas(db, "deals", "account_id, status, value, assigned_to"),
+      todas(db, "contacts", "account_id"),
+      todas(db, "conversations", "account_id, status"),
       db.from("account_features").select("account_id, plan, enabled_features, agent_enabled_features"),
     ]);
 
