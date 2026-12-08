@@ -1478,7 +1478,9 @@ export function MessageThread({
                             msg.sender_type === 'bot'
                               ? 'Enviado pela IA'
                               : msg.sender_type === 'agent'
-                                ? `Enviado por ${profiles.find((profile) => profile.user_id === msg.sender_id)?.full_name || 'Atendente'}`
+                                ? (msg.sender_id
+                                    ? `Enviado por ${profiles.find((profile) => profile.user_id === msg.sender_id)?.full_name || 'Atendente'}`
+                                    : `Enviado pelo celular${assignedAgentId && profiles.find((profile) => profile.user_id === assignedAgentId)?.full_name ? ` · responsável: ${profiles.find((profile) => profile.user_id === assignedAgentId)?.full_name}` : ''}`)
                                 : undefined
                           }
                           reply={reply}

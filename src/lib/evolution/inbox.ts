@@ -321,7 +321,9 @@ export async function importEvolutionMessage(accountId: string, data: EvolutionM
   const { error: messageError } = await db.from("messages").insert({
     conversation_id: conversation.id,
     sender_type: fromMe ? "agent" : "customer",
-    sender_id: fromMe ? owner.user_id : null,
+    // Mensagem enviada pelo celular (WhatsApp do número da empresa), não pelo CRM: não dá para saber
+    // quem digitou, então fica sem autor (a tela mostra "Enviado pelo celular"), em vez de cair no dono da conta.
+    sender_id: null,
     content_type: contentType(data),
     content_text: text || fallback,
     message_id: externalId,
